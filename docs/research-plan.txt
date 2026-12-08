@@ -15,13 +15,33 @@ its risk limit? The limit is the portfolio model's own one-day 95% Value at Risk
 correlation and recent breaches gains anything by monitoring the wider dependence
 structure.
 
+Primary forecast definition
+One forecast row links a scheduled common SPY/IEF session t to its immediate
+successor s on the US trading calendar. Friday to Monday is one session when
+Monday is open. If either required closing observation is missing, flag the row
+and exclude it from paired scoring. Keep the original target date.
+
+Issue both probabilities after both session-t closes are available and before
+the next session opens. Record the issue time and information cutoff in UTC.
+Use only inputs available by the cutoff, including fully observed past breach
+labels. A detector score first computed later cannot be backdated to t.
+
+Use simple total returns in decimals, with fixed starting weights of 0.60 and
+0.40. The realized portfolio loss is L_s = -(0.60 r_SPY,s + 0.40 r_IEF,s).
+Freeze one EWMA loss limit V_t at issuance as specified below. Both models
+estimate P(L_s > V_t) on the same row. The baseline uses volatility, correlation
+and recent breaches. The augmented model adds the dependence score. Once both
+session-s closing inputs are available, record y_s = 1 if L_s > V_t and 0
+otherwise. Compare the full-precision values before rounding for display.
+
 Worked forecast (hypothetical)
 On Monday after both ETF closes are available, set the portfolio weights to 60%
 SPY and 40% IEF. The one-session risk limit for Tuesday is a loss of 1.50%.
 The baseline assigns a 6% probability to breaching that limit. After observing
 the dependence signal, the augmented model assigns 9% to the same event.
 
-At Tuesday's close, suppose the portfolio return is -1.80%. The loss is +1.80%,
+Suppose Tuesday's SPY return is -2.00% and IEF's is -1.50%. Their weighted
+return is 0.60(-2.00%) + 0.40(-1.50%) = -1.80%. The loss is +1.80%,
 which exceeds 1.50%, so the breach label is 1. If the loss exactly equals the
 limit, the label is 0 under the proposed strict-exceedance rule. Tuesday's
 return becomes observable after both Tuesday closing inputs are available.
