@@ -1,0 +1,11 @@
+/data/raw/
+/data/processed/
+/runs/
+.venv/
+renv/library/
+.env
+.env.*
+!.env.example
+__pycache__/
+.Rhistory
+.RData
