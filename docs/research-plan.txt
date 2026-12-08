@@ -1,0 +1,363 @@
+WHEN FINANCIAL MODELS BREAK
+Can a change in cross-asset dependence warn of a portfolio risk breach?
+
+Proposed study design
+The core study pairs a controlled simulation of dependence changes with a single
+out-of-sample stock–bond forecast comparison. The industry, macroeconomic, FX,
+realized-variance and Moroccan applications are candidate extensions. Portfolio
+weights, horizons and numerical settings below are proposed design choices.
+
+Research question
+At today's close, does evidence that stocks and bonds have changed how they move
+together improve the estimated probability that tomorrow's portfolio loss will exceed
+its risk limit? The limit is the portfolio model's own one-day 95% Value at Risk
+(VaR). The question is whether a risk manager who already observes volatility,
+correlation and recent breaches gains anything by monitoring the wider dependence
+structure.
+
+Worked forecast (hypothetical)
+On Monday after both ETF closes are available, set the portfolio weights to 60%
+SPY and 40% IEF. The one-session risk limit for Tuesday is a loss of 1.50%.
+The baseline assigns a 6% probability to breaching that limit. After observing
+the dependence signal, the augmented model assigns 9% to the same event.
+
+At Tuesday's close, suppose the portfolio return is -1.80%. The loss is +1.80%,
+which exceeds 1.50%, so the breach label is 1. If the loss exactly equals the
+limit, the label is 0 under the proposed strict-exceedance rule. Tuesday's
+return becomes observable after both Tuesday closing inputs are available.
+
+Why this question matters
+A stock–bond portfolio can lose diversification when both legs fall together. Rising
+individual volatilities, changing ordinary correlation and increasingly frequent
+joint extremes are different explanations. A copula describes dependence after
+accounting for the two individual return distributions. Taking that distinction
+seriously gives the experiment a demanding comparison: can the extra information
+improve a forecast that is already sensitive to the first two explanations?
+
+The portfolio and its risk limit
+Use daily, dividend- and split-adjusted closing prices for SPY (US equities) and IEF
+(US Treasury bonds). Form a frictionless portfolio rebalanced to 60% SPY and 40% IEF
+at each close. Use the common US trading calendar and simple total returns in decimal
+units. Archive the source, retrieval date, adjustment conventions, file hashes and
+exclusions. Investigate missing or suspect prices before computing returns. A
+multi-session return spanning a missing quote cannot serve as a one-session
+observation.
+
+Set the conditional mean of daily returns to zero. Estimate the two-asset covariance
+matrix by exponentially weighted moving average (EWMA), using decay 0.94 and the
+first 60 eligible return pairs to initialize it. Update it with returns through close
+t. With weights w, set tomorrow's loss limit to 1.64485 times sqrt(w' Sigma_t w).
+Record a breach when the next day's loss exceeds that limit. One breach is an
+expected possibility under a calibrated model. Systematic, predictable variation in
+breach probability is the reliability problem under study.
+
+Replication and controlled experiments
+Start in R with the authors' changepointTests package. Record the package version and
+seed. Reproduce the copula test on the bundled Nasdaq and Dow Jones
+pseudo-observations, then reproduce one published null simulation cell and one
+dependence-change cell. Record the paper's table and cell, marginal specification,
+sample size, bootstrap method, number of draws, test statistic and nominal level.
+Compare rejection rates using Monte Carlo uncertainty from both experiments.
+Investigate discrepancies before interpreting the market results.
+
+Next, simulate paired returns with known changes. Use identical standard normal
+margins throughout and switch from a Gaussian copula to a t copula with four degrees
+of freedom and the same Kendall rank correlation. This changes joint tail behavior
+while preserving rank correlation. Compare against a stable copula, a pure marginal
+volatility jump with stable dependence, and an ordinary correlation jump. Generate
+1,000 independent paths per scenario, each with 1,000 observations and any break at
+observation 501. Run the full monitoring pipeline on each path. Record false alarms
+before the break, detection probability within 20 and 60 sessions, detection delay
+among detections and the fraction missed. Report simulation uncertainty. The
+marginal-only case measures how easily the proposed signal mistakes volatility for a
+dependence change.
+
+What the monitor can know
+At each close, scale each asset's return by its own EWMA volatility forecast issued
+at the previous close. On the latest 250 paired standardized returns, apply the
+authors' copula Cramér–von Mises statistic, using the package's corresponding rank
+construction. Use its continuous statistic as the additional predictor. Save the
+window endpoint, estimated break location and first threshold-crossing date
+separately. Only the window endpoint is available as a forecast origin. A detector
+that crosses its threshold on Friday cannot earn credit for a breach on Thursday,
+even if it estimates that the break began on Monday.
+
+Calibrate the detector's descriptive alarm threshold on independent stable simulation
+paths with volatility clustering fitted in development. Target a 5% chance of at
+least one crossing over 250 consecutive monitored sessions by taking the 95th
+percentile of pathwise maxima. Verify the achieved rate on fresh paths and report its
+sensitivity to marginal misspecification. This calibration applies to the specified
+simulated null and horizon. Prediction uses the continuous score so that choosing a
+convenient alarm threshold cannot determine the primary result.
+
+The decisive comparison
+For every eligible date, construct one row with the two forecasts below and the same
+subsequent breach outcome.
+
+  Baseline probability: ridge logistic regression using log forecast portfolio
+  volatility, its five-session change, the 20-session stock–bond correlation,
+  its difference from the 120-session correlation, and the breach frequency
+  over the latest 20 observed outcomes.
+
+  Extended probability: the same regression, predictors and training rule,
+  plus the continuous copula statistic. Include a constant 5% probability
+  as a calibration reference.
+
+Use a chronological 60/20/20 split of eligible forecast origins for estimation,
+validation and final evaluation. Take the longest common history available in the
+frozen data snapshot. Reserve previously inspected dates for development if they
+informed these choices. If this leaves no untouched sample, label the historical
+comparison exploratory and register the frozen design for evaluation on subsequently
+observed sessions. Assign a training row only after its next-session outcome is
+known. Choose each regression's penalty from the same fixed grid (0.01, 0.1, 1, 10)
+by validation log loss, using mean logistic loss plus half the penalty times the
+squared coefficient norm. Leave the intercept unpenalized. Refit once on estimation
+and validation data, standardizing predictors from that fit, then freeze coefficients
+and scaling. Market inputs continue updating each close.
+
+Score every eligible holdout origin. For outcome y and forecast probability p, log
+loss is -y log(p) - (1-y) log(1-p). The primary estimate is mean baseline loss minus
+mean extended loss, so a positive value favors the dependence signal. Report a paired
+95% moving-block bootstrap interval using 20-session blocks and 2,000 resamples.
+Repeat with 10- and 60-session blocks to show dependence on this choice. Report the
+number of breaches, how many distinct clusters they occupy (breaches within five
+sessions belong to one cluster), and the contribution of the largest cluster. A short
+holdout or concentration in one episode limits the strength of the conclusion.
+
+What would justify an alert?
+Using out-of-fold development predictions, set a separate threshold for each
+probability model that flags its highest-risk 5% of dates. Freeze both thresholds. In
+the holdout report alerts
+per 100 sessions, breaches caught, missed breaches, false alerts and the observed
+breach rate among flagged dates. The alert is issued one close before the outcome.
+Report actual alert volumes because a frozen threshold can trigger more often in a
+new regime. Compare against a rule using only a rolling-correlation change at the
+same validation alert budget.
+
+DATA AND ECONOMIC QUESTIONS
+
+Use each dataset to answer a named question. Keep a common-date baseline within each
+comparison and publish the sample lost when adding a source.
+
+• Cross-asset returns. SPY and IEF remain the primary test. Obtain daily adjusted
+histories, verify distributions and splits against issuer records, and reconcile
+sampled returns with a second source. For a duration sensitivity, substitute SHY or TLT
+for IEF with the equity weight fixed. Report volatility contributions as well as
+capital weights. A longer-duration bond can change the portfolio's exposure before any
+change in dependence.
+
+• Industry portfolios. Use the daily value-weighted returns of the ten Kenneth French
+industries. Form an equal-weight basket rebalanced daily. Across its 45 pairs summarize
+the median correlation change and the fraction showing increased joint downside
+incidence. Compare against the same summaries after removing a market factor with
+lagged rolling betas. This tests whether common market exposure explains apparent
+diversification failure. Convert percent returns to decimals, map documented missing
+codes, and freeze the data vintage. Pair counts measure breadth; the 45 pairs share
+observations and assets.
+
+• Option prices and rates. Add the last available Cboe VIX observation and change in
+the US 10-year minus 2-year Treasury slope to both probability models. Test whether the
+dependence score still helps when the benchmark observes option-implied risk and rate
+repricing. Treat yield moves in basis points. For an origin at the equity close, lag a
+same-date input if its publication occurs later or the timestamp is unknown. Compare
+with a one-extra-session lag.
+
+• Foreign exchange. Use ECB USD-per-EUR and GBP-per-EUR reference rates to study a
+common euro exposure. Compute log changes at matching fixings. Re-express one leg as
+GBP per USD to assess sensitivity to the shared base currency, documenting the
+mechanical identity. A fixing is an observation for a dependence experiment. An
+executable FX portfolio requires tradeable quotes, funding and an explicit reporting
+currency.
+
+• Macro releases. Use first-available inflation releases from ALFRED as a state
+variable. Attach only releases available by the decision cutoff, carrying a value
+forward until the next release. Use release changes, with days since publication, and
+aggregate evaluation by release cycle. A surprise requires an independently timestamped
+expectation. Compare vintage-correct results with latest-revised history solely to
+quantify revision bias.
+
+• Realized variance. Link the existing RV5 study through one precise endpoint: at close
+t, does the score predict the next realized-variance forecast error under the frozen
+HAR benchmark? Contrast a model using lagged HAR losses and RV alone with the same
+model plus the score. Use QLIKE loss for strictly positive variance forecasts and
+matched realized-variance units. Align intraday sessions, document overnight treatment
+and keep a public-data reproduction route or an explicit licensing limitation.
+
+• Moroccan transfer. Use MASI Rentabilité Brut and a Moroccan Treasury yield tenor with
+auditable historical observations, maturity conventions and timestamps. Examine
+equity-return / yield-change dependence first. For a local portfolio VaR claim, obtain
+a MAD bond total-return series or construct a priced bond with explicit coupon, accrued
+interest, duration and roll. Report zero-return runs, turnover when available, thin
+trading and weekly sensitivity. If usable history or bond returns are unavailable,
+retain the equity–yield diagnostic and state the portfolio question that remains open.
+Morocco provides an external market test with a different liquidity environment.
+
+METHODS WITH DISTINCT JOBS
+
+Estimate direction as well as magnitude. An unsigned break score gives the same warning
+when diversification improves and when it deteriorates. Compare the full-window copula
+test with two simple signed changes between the older and newer 125-session halves:
+Spearman correlation and the frequency with which both assets fall below their own
+lower deciles. Use within-half ranks, record ties, and log the co-exceedance counts.
+Estimate uncertainty when only a handful of joint observations identify a change.
+
+For a nonlinear distributional benchmark, compare the half-window rank vectors with
+Gaussian-kernel maximum mean discrepancy (MMD). Fix the bandwidth at the median
+pairwise distance estimated on development ranks. Apply the same monitoring-horizon
+calibration as the copula statistic. Calibrate under serially dependent null paths; a
+random shuffle of individual market dates destroys serial structure. On the industry
+panel, compare a multivariate MMD score with the transparent pairwise breadth summary.
+
+Use Engle's dynamic conditional correlation model with GARCH margins as a stronger
+forecast comparator. Extract the one-step portfolio variance and correlation. First add
+these as predictors of the original EWMA breach, holding the outcome fixed. Then change
+the VaR engine and evaluate its own breaches separately. Use filtered historical
+simulation as a tail-sensitive alternative: resample historical paired standardized
+shocks together and rescale with current marginal volatility. Record estimation
+failures, parameter constraints and fallback forecasts.
+
+For a nonlinear probability forecaster, compare a shallow boosted-tree model against
+ridge logistic regression using identical features, dates and outcomes. Fix a small
+depth grid (1 or 2), choose the iteration count on chronological development folds and
+inspect calibration. Cross detector inclusion with learner choice. A benefit seen only
+after changing both cannot identify which addition helped.
+
+EXPERIMENTS AND DECISION RULES
+
+1. Identification and power. Cross stable dependence, a correlation jump, a
+Gaussian-to-t change at matched Kendall tau, increasing lower-tail dependence and
+gradual drift with stable or changing margins. Add GARCH clustering, a single common
+outlier, stale quotes and a one-session offset one at a time. Simulate renewed
+independence and stronger dependence to check direction. Evaluate windows of 125, 250
+and 500 sessions with the same error budget. A longer window trades detection speed for
+precision. Report power at a fixed horizon, misses, and delay including censored paths.
+
+2. Economic relevance under known truth. Before asking a detector to warn, compute true
+model-breach probabilities by independent simulation in each regime for identical
+weights and fixed thresholds. Show 95% and 99% VaR and mean loss beyond each threshold.
+Include both an oracle that knows the regime and an oracle that knows the change only
+after it occurs. The attainable prediction gain depends on the actual change in
+conditional breach probability. An unpredictable first shock can still be followed by a
+predictable period of elevated risk.
+
+3. Frozen historical comparison. Preserve the primary EWMA / next-session 95% breach /
+copula-score experiment. Use three contrasts on common dates: baseline plus signed
+signals, baseline plus the unsigned test, and baseline plus both. Evaluate all origins.
+Plot calibration, log-loss differences and counts by score quintile. Keep the primary
+interval separate from secondary experiments. For formal secondary claims, declare the
+family of market × detector contrasts and apply Holm adjustment to paired
+block-bootstrap tests, with unadjusted estimates shown alongside. Where there are too
+few effectively independent episodes, report descriptive ranges.
+
+4. Falsification. Lag the detector an additional 1, 5 and 20 sessions. Apply block
+shifts to the signal within development periods, preserving its local persistence but
+disrupting forecast alignment. Compare against a marginal-volatility break detector on
+each leg. Repeat after omitting the largest breach cluster and after weighting episodes
+equally. A warning concentrated in one crisis, one timestamp convention or one margin
+needs that qualification.
+
+5. Tail severity and horizon. Keep 99% VaR and joint VaR–Expected Shortfall scores
+secondary. Score quantile forecasts with pinball loss and paired quantile/ES forecasts
+with one preselected strictly consistent joint score under a single sign convention.
+The mean loss conditional on a breach describes severity; it alone cannot rank
+forecasts with different thresholds. For five-session returns, aggregate the actual
+rebalanced portfolio path, purge labels crossing a split, and account for overlapping
+outcomes. Report the number of independent episodes before interpreting extremes.
+
+6. Operational value. On development folds, choose a threshold for each model under a
+common alert budget using out-of-fold predictions from the same fitting policy as
+deployment. As a sensitivity calibrate on a dedicated trailing validation slice without
+refitting afterwards. Report holdout alert volume, missed events, alarms per captured
+episode and time spent under alert. Compare cost per session across a predeclared range
+of false-alarm and missed-breach costs. A small gain in average probability accuracy
+may have no practical value at the desk's alert budget.
+
+7. Portability. Freeze feature definitions in the primary market. Transfer first to US
+industries and then to Moroccan data where feasible. Report both direct transfer and
+intercept-only recalibration on local development data. A change in base breach
+frequency can otherwise masquerade as a failure of the dependence signal. Separate
+results by observation frequency and currency.
+
+Evidence required for the study's claims
+Detection requires acceptable pathwise false alarms and power against a specified
+change. Early warning requires improvement on untouched future outcomes against a
+competitive baseline. Economic usefulness requires a favorable alert-cost comparison.
+Portability requires independent evidence from another market. Publish these
+conclusions separately, including null results, interval widths and failed data-access
+checks. The first full empirical deliverable is the primary portfolio comparison
+alongside its simulation-based power curve.
+
+How to interpret the result
+A positive primary estimate with an interval above zero supports incremental
+predictive value for this portfolio, horizon and risk model. If the interval spans
+zero, report the range of improvements and deteriorations compatible with the data.
+If the upper bound is below zero, the baseline forecasts performed better. Better
+probabilities with poor alert precision may still be unsuitable for daily escalation.
+A detected dependence change followed by ordinary breach rates is evidence only about
+distributional change.
+
+To investigate mechanism, inspect all alert episodes, including false alarms,
+alongside volatility, rolling correlation and the frequency of simultaneous
+lower-decile returns. Compare the pattern against the controlled simulations. Apply
+the same frozen comparison to a portfolio VaR estimated from the previous 500
+empirical portfolio returns as a secondary check. An advantage confined to Gaussian
+EWMA VaR points toward sensitivity to the chosen risk model. Historical crisis
+narratives can explain individual episodes after scoring. They cannot identify the
+cause of an observed change.
+
+Reproducible research output
+Deliver a paper-replication table, a simulation table, a dated forecast ledger, a
+holdout scorecard and one figure aligning signals, predicted probabilities and
+realized breaches. The ledger must retain forecast origin, input cutoff, risk limit,
+both probabilities, alert flags, next-session loss and outcome. A truncation test
+must reproduce any historical forecast when all later data are removed. Keep seeds,
+environment versions and a single command that rebuilds the tables from the frozen
+inputs.
+
+The existing financial-risk reliability project supplies a natural secondary
+question: does the same warning precede unusually large errors in its
+realized-variance forecasts? Preserve that project's target definition and evaluate
+the extension separately. Its known failure episodes can motivate a hypothesis.
+Independent observations must carry the evidential weight.
+
+Methodological sources
+B. R. Nasri, B. N. Rémillard and T. Bahraoui. Change-point problems for multivariate
+time series using pseudo-observations. Journal of Multivariate Analysis, 187, 104857.
+https://doi.org/10.1016/j.jmva.2021.104857
+
+B. R. Nasri and B. N. Rémillard. changepointTests: Change Point Tests for Joint
+Distributions and Copulas. R package and reference manual.
+https://CRAN.R-project.org/package=changepointTests
+
+A. J. Patton. Volatility forecast comparison using imperfect volatility proxies.
+Journal of Econometrics, 160, 246–256. Relevant to the realized-variance extension.
+https://public.econ.duke.edu/~ap172/Patton_vol_proxies_JoE_2011.pdf
+
+
+Bücher, Kojadinovic, Rohmer and Segers. Detecting changes in cross-sectional dependence
+in multivariate time series.
+https://doi.org/10.1016/j.jmva.2014.07.012
+
+Engle. Dynamic Conditional Correlation.
+https://doi.org/10.1198/073500102288618487
+
+Gretton et al. A Kernel Two-Sample Test.
+https://www.jmlr.org/papers/v13/gretton12a.html
+
+Fissler and Ziegel. Higher order elicitability and Osband's principle.
+https://doi.org/10.1214/16-AOS1439
+
+Kenneth French Data Library, daily industry portfolio returns and construction.
+https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html
+
+Cboe historical volatility index data; US Treasury yield series and vintage access.
+https://www.cboe.com/tradable_products/vix/vix_historical_data/
+https://fred.stlouisfed.org/series/DGS10
+https://fred.stlouisfed.org/series/DGS2
+https://alfred.stlouisfed.org/help/downloaddata
+
+ECB reference rate methodology and publication timing.
+https://www.ecb.europa.eu/stats/pdf/exchange/Frameworkfortheeuroforeignexchangereferencerates.en.pdf
+
+Casablanca Stock Exchange index family and historical data.
+https://www.casablanca-bourse.com/fr/historique-des-indices
